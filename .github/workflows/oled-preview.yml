@@ -27,8 +27,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
-      - name: Install Android build tools
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.1'
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.1'
       - name: Restore the OLED preview signer when available
         env:
           KEYSTORE: ${{ secrets.READROPS_OLED_DEBUG_KEYSTORE_BASE64 }}

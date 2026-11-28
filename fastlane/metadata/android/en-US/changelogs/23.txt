@@ -1,0 +1,5 @@
+Pure-black timeline and reader backgrounds, charcoal cards and toolbars, white headlines, and gray metadata.
+
+Preview 1 users: Sync and save local-only data before uninstalling the old OLED app once. Then install this release from your existing Obtainium entry and sign back in. The app ID is the same. The signing key has changed.
+
+Enable the theme under More → Preferences → Theme → OLED black. Future releases can update this installation in place.

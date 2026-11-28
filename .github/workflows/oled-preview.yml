@@ -18,88 +18,89 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK_NAME: Readrops-OLED-debug.apk
+      SIGNER_SHA256: 5f8daa77a8edb8ef6a822114c577a4d185f3aa99d8c5bbf3329a1209ad9f61be
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Find this version on GitHub Releases
+        id: release
+        run: |
+          set -euo pipefail
+          version=$(awk -F'"' '/^[[:space:]]*versionName = / {print $2; exit}' app/build.gradle.kts)
+          code=$(awk '/^[[:space:]]*versionCode = / {print $3; exit}' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-oled\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          tag="v$version"
+          found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq ".[] | select(.tag_name == \"$tag\") | [.id, .draft] | @tsv")
+          stage=new
+          id=
+          if [[ -n "$found" ]]; then
+            read -r id draft <<< "$found"
+            if [[ "$draft" == true ]]; then stage=draft; else stage=published; fi
+          fi
+          printf 'stage=%s\nid=%s\n' "$stage" "$id" >> "$GITHUB_OUTPUT"
+          printf 'VERSION=%s\nVERSION_CODE=%s\nTAG=%s\n' "$version" "$code" "$tag" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
+        if: steps.release.outputs.stage != 'published'
         with:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v3
+        if: steps.release.outputs.stage != 'published'
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.1'
-      - name: Create the permanent signer for the authorized preview 2 reinstall
+      - name: Download the signed APK from the staged draft
+        if: steps.release.outputs.stage == 'draft'
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
         run: |
           set -euo pipefail
-          if gh release view v2.1.1-oled.2 >/dev/null 2>&1; then
-            echo 'Preview 2 already exists. Refusing to generate another signing identity.'
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" \
+            --jq ".[] | select(.name == \"$APK_NAME\") | .id")
+          [[ "$asset" =~ ^[0-9]+$ ]]
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$RUNNER_TEMP/$APK_NAME"
+      - name: Build a new release with the configured permanent key
+        if: steps.release.outputs.stage == 'new'
+        env:
+          KEYSTORE: ${{ secrets.READROPS_OLED_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE" ]]; then
+            echo "::error::Stage a signed APK in a draft for $TAG or configure the existing OLED signing key as READROPS_OLED_DEBUG_KEYSTORE_BASE64."
             exit 1
           fi
           umask 077
           mkdir -p "$HOME/.android"
-          keytool -genkeypair -storetype PKCS12 -keystore "$HOME/.android/debug.keystore" \
-            -storepass android -keypass android -alias androiddebugkey -keyalg RSA \
-            -keysize 3072 -validity 14610 -dname 'CN=Readrops OLED, OU=Android, O=pflavio'
-          cat > "$RUNNER_TEMP/recipient.pem" <<'PEM'
-          -----BEGIN CERTIFICATE-----
-          MIIEIDCCAoigAwIBAgIUY7dUbv8M6yLGrI0h7N7XRS7w3ygwDQYJKoZIhvcNAQEL
-          BQAwMDEuMCwGA1UEAwwlUmVhZHJvcHMgT0xFRCBzaWduaW5nIGJhY2t1cCB0cmFu
-          c2ZlcjAeFw0yNjExMjgwNzQyMDVaFw0yNjEyMDUwNzQyMDVaMDAxLjAsBgNVBAMM
-          JVJlYWRyb3BzIE9MRUQgc2lnbmluZyBiYWNrdXAgdHJhbnNmZXIwggGiMA0GCSqG
-          SIb3DQEBAQUAA4IBjwAwggGKAoIBgQDFRV2glbCSgBslarE83nXdH9Hf7TQYPukW
-          1yLM+OCuCyjOMNdAZbHFy+H/5Ji2IltJMLPQer/BfP09czs7Y6hQhozJ9faDvQCf
-          qudhel7yj4TXYZStocpJegbZT2gXEYIxFaUchZN/7XQYkwfVp+xoWokGp1CxfSQ1
-          mXCoOi0APCZ9UyB4fH0RlF4Fol6VQ2Tb05XVRvUnGD0DslA7EO5n6q89UvWT+NS9
-          4/2J2qAI4ax6dSVoZik8ZUNifMFyhwZdEbcjRpv4lMcTJ2JmK3jjN0BOqZHBENZh
-          NCdyCGdJKCKE2kP9UF6M0d0I88TwXai5zJbn4uVZvj/BfoWOYGx+E0c2ikJd/rsy
-          NRfF+r1SNq5uh+GDC3PdWFclS15o09gne+ppheQJdpN4CA8h7XXI2HCG+9YeYcEA
-          ag2HOzcsqK+/HkS+7JRVoE0A9RZhvn1WlFCihBnEuVQ3334wCtQKr2cqWZ3OvTsj
-          Q0mq5bjeXDqzamf0tqlPRNjyJ0LZJvsCAwEAAaMyMDAwHQYDVR0OBBYEFIqtcAIU
-          D9ukjMfIEdzdJJgIEHVuMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQAD
-          ggGBACXfVziP9JQZWlrZvGJ8tybjv19Dtn7u1M9/wBKJdV7slGev4QpT2WgFPPAj
-          r+l4+GR0J6E5piC0WkI/h5H7mJ07+dP7kMHUV1MRbxFXGytq7jN0LmFSFrpIsy60
-          97xeQMMpVscDlc+8LTpyS+xXLMU9w3XMESf8ulinvhMpGHOqVV7iapQacLREQJiC
-          hTu+qtw22/vehFLNCw7yEEo59ES01ilM5jjn2pCtfCF7jQKI0GpUP39ZBjY4VREB
-          IFNQR8LwlwyLFOuFjBnc7Kq1Ll+ZDau++7eayom6O6+wEYuTysBP5LGDy5gWmg+D
-          8Lmako1NAHxcsV9zOK5HjKumdgdDNx9UJ51MbAkaskEasZ7/QQEtuA7z+cW94JEB
-          PBTgrQLRzotvOAzUwh4dTIivUoNpqqtK1TCtgeu4bY0JyVYP81aeX86beS4NBYLC
-          AdGakknBysP2g4JaJbzK4h9ByRh/MvN7W+3E1lDDEKVoRBtCh54IkLfRAZFGzq4B
-          rJRVsA==
-          -----END CERTIFICATE-----
-          PEM
-          openssl cms -encrypt -binary -aes-256-cbc -outform DER \
-            -in "$HOME/.android/debug.keystore" -out "$RUNNER_TEMP/signer.cms" \
-            -recip "$RUNNER_TEMP/recipient.pem" -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
-      - name: Test and build the APK
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
-      - name: Stage the verified APK and encrypted signer handoff
+          printf '%s' "$KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+          unset KEYSTORE
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$APK_NAME"
+      - name: Verify the signed release and publish it
+        if: steps.release.outputs.stage != 'published'
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
         run: |
           set -euo pipefail
-          apk=app/build/outputs/apk/debug/app-debug.apk
+          apk="$RUNNER_TEMP/$APK_NAME"
           tools="$ANDROID_HOME/build-tools/35.0.1"
-          signed="$RUNNER_TEMP/Readrops-OLED-debug.apk"
-          "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
-            --ks-pass pass:android --key-pass pass:android --out "$signed" "$apk"
-          "$tools/apksigner" verify --verbose --print-certs "$signed" | tee "$RUNNER_TEMP/signers"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/signers"
           actual=$(sed -nE 's/^Signer .*certificate SHA-256 digest: ([[:xdigit:]]{64}).*$/\1/p' "$RUNNER_TEMP/signers" | sort -u)
-          expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
-          echo "Expected signing certificate SHA-256: $expected"
-          info=$("$tools/aapt" dump badging "$signed" | sed -n '/^package: /p')
-          echo "APK manifest: $info"
-          [[ "$actual" == "$expected" ]]
-          [[ "$info" == *"name='com.readrops.app.debug'"* && "$info" == *"versionCode='23'"* && "$info" == *"versionName='2.1.1-oled.2'"* ]]
-          {
-            echo "Encrypted one-time handoff for the release owner. Replace these draft notes before publication."
-            echo "Signer: $actual"
-            printf 'Envelope: '
-            base64 -w0 "$RUNNER_TEMP/signer.cms"
-            echo
-          } > "$RUNNER_TEMP/draft-notes"
-          gh release create v2.1.1-oled.2 "$RUNNER_TEMP/Readrops-OLED-debug.apk" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
-            --title 'Readrops OLED · Grayscale' --notes-file "$RUNNER_TEMP/draft-notes"
+          [[ "$actual" == "$SIGNER_SHA256" ]]
+          pkg=$("$tools/aapt" dump badging "$apk" | sed -n '/^package: /p')
+          [[ "$pkg" == *"name='com.readrops.app.debug'"* && "$pkg" == *"versionCode='$VERSION_CODE'"* && "$pkg" == *"versionName='$VERSION'"* ]]
+          echo "Verified $pkg"
+          echo "Signing certificate SHA-256: $actual"
+          sha256sum "$apk"
+          notes="fastlane/metadata/android/en-US/changelogs/$VERSION_CODE.txt"
+          if [[ -n "$RELEASE_ID" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+              -F "body=@$notes" -F draft=false -F prerelease=false -f make_latest=true \
+              --jq .html_url
+          else
+            gh release create "$TAG" "$apk" --target "$GITHUB_SHA" --latest \
+              --title "Readrops OLED $VERSION" --notes-file "$notes"
+          fi

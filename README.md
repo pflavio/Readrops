@@ -1,63 +1,21 @@
-<p align="center">
-    <img src="fastlane/metadata/android/en-US/images/icon.png" width=180>
-</p>
+# Readrops OLED
 
-<h1 align="center"><b>Readrops</b></h1>
+Readrops OLED is an Android RSS reader with a true-black theme. Unread headlines stand out on charcoal cards, read stories use a darker gray, and saved articles have a silver star. The built-in article reader uses the same black background.
 
-<p align="center">
-<a href="https://github.com/readrops/Readrops/actions"><img src="https://github.com/readrops/Readrops/actions/workflows/android.yml/badge.svg?branch=develop"></a>
-<a href="https://codecov.io/gh/readrops/Readrops"><img src="https://codecov.io/gh/readrops/Readrops/branch/develop/graph/badge.svg?token=229PNPQPMM"></a>
-<a href="https://hosted.weblate.org/engage/readrops/"><img src="https://hosted.weblate.org/widgets/readrops/-/strings/svg-badge.svg"/></a>
+## Install or update
 
-<h4 align="center">Readrops is a multi-services RSS client for Android. Its name is composed of "Read" and "drops", where drops are articles in an ocean of news.</h4>
+In [Obtainium](https://github.com/ImranR98/Obtainium), select **Add app** and paste `https://github.com/pflavio/Readrops`. If you already track this fork, refresh its existing entry. You can also download **Readrops-OLED.apk** from the [latest release](https://github.com/pflavio/Readrops/releases/latest).
 
-<p align="center">
-    <a href="https://play.google.com/store/apps/details?id=com.readrops.app"><img src="images/google-play-badge.png" width=250></a>
-    <a href="https://f-droid.org/en/packages/com.readrops.app/"><img src="images/fdroid-badge.png" width=250></a>
-</p>
+To select the theme, open **More → Preferences → Theme → OLED black**.
 
-# Features
+## Screenshots
 
-- Local RSS parsing (RSS1, RSS2, ATOM, JSONFeed)
-- External services:
-  - FreshRSS
-  - Nextcloud News
-  - Fever API
-  - Google Reader API
-- Multi-account
-- Feeds and folders management (create, update and delete feeds/folders if supported by the service API)
-- OPML import/export
-- Background synchronisation
-- Notifications
+<img src="images/oled-timeline.png" alt="OLED timeline with unread, read and saved articles" width="265"> <img src="images/oled-reader.png" alt="Article on a black background with a block quote and code sample" width="265">
 
-# Screenshots
+## About this fork
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_1.jpg" width=250> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_2.jpg" width=250> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_3.jpg" width=250> 
+[Readrops](https://github.com/readrops/Readrops) provides local RSS, Atom and JSON Feed subscriptions, FreshRSS, Nextcloud News, Fever and Google Reader API accounts, and OPML import and export. This fork builds on the work of the Readrops developers. Both projects use the [GPLv3 license](LICENSE).
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_4.jpg" width=250> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_5.jpg" width=250> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/Screenshot_6.jpg" width=250>
+## Build
 
-# Licence
-
-This project is released under the GPLv3 licence.
-
-# Develop
-
-During development, you can autofill the app's login form by filling the project's `local.properties` like so:
-
-```properties
-debug.<account_type>.login=<login>
-debug.<account_type>.password=<password>
-debug.<account_type>.url=https\://<your_instance>
-
-# For instance:
-debug.nextcloud_news.login=Test user
-debug.nextcloud_news.password=1234
-debug.nextcloud_news.url=https\://rss.example.com
-```
-
-# Donations
-
-[<img src="images/paypal-badge.png" width=250>](https://paypal.me/readropsapp)
-
-Bitcoin address : `bc1qlkzlcsvvtn3y6mek5umv5tc4ln09l64x6y42hr` <br />
-Litecoin address : `MTuf45ZvxhMWWo4v8YBbFDTLsFcGtpcPNT`
+Use JDK 17 and Android SDK 35, then run `./gradlew :app:assembleDebug`. The APK is written to `app/build/outputs/apk/debug/`. The published OLED builds retain the Android package ID `com.readrops.app.debug` and use the same signing certificate from `v2.1.1-oled.2` onward.

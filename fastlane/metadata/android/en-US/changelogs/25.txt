@@ -1,0 +1,1 @@
+The launcher and Android app settings now show Readrops OLED. Install this update over your existing OLED build to keep your feeds, settings, and reading progress.

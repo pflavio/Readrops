@@ -1,0 +1,127 @@
+name: OLED release
+on:
+  push:
+    branches: [develop]
+    paths:
+      - app/build.gradle.kts
+      - .github/workflows/oled-release.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: oled-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'pflavio/Readrops' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APK: Readrops-OLED.apk
+      SIGNER: 5f8daa77a8edb8ef6a822114c577a4d185f3aa99d8c5bbf3329a1209ad9f61be
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Find the release for the app version
+        id: state
+        run: |
+          set -euo pipefail
+          version=$(awk -F'"' '/^[[:space:]]*versionName = / {print $2; exit}' app/build.gradle.kts)
+          code=$(awk '/^[[:space:]]*versionCode = / {print $3; exit}' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-oled\.[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          printf 'TAG=v%s\nVERSION=%s\nCODE=%s\n' "$version" "$version" "$code" >> "$GITHUB_ENV"
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$version\") | [.id, .draft] | @tsv")
+          stage=new
+          if [[ -n "$release" ]]; then
+            read -r id draft <<< "$release"
+            if [[ "$draft" == true ]]; then stage=draft; else stage=published; fi
+          fi
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        if: steps.state.outputs.stage != 'published'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        if: steps.state.outputs.stage != 'published'
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.1'
+      - name: Build and test the release candidate
+        if: steps.state.outputs.stage == 'new'
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Prepare the candidate for signing
+        if: steps.state.outputs.stage == 'new'
+        id: build
+        env:
+          KEYSTORE: ${{ secrets.READROPS_OLED_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.1"
+          built=app/build/outputs/apk/debug/app-debug.apk
+          if [[ -n "$KEYSTORE" ]]; then
+            umask 077
+            trap 'rm -f "$RUNNER_TEMP/oled.keystore"' EXIT
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/oled.keystore"
+            "$tools/apksigner" sign --ks "$RUNNER_TEMP/oled.keystore" --ks-key-alias androiddebugkey \
+              --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/$APK" "$built"
+            echo 'local=false' >> "$GITHUB_OUTPUT"
+          else
+            mkdir -p "$RUNNER_TEMP/offline"
+            cp "$built" "$RUNNER_TEMP/offline/to-sign.apk"
+            cp "$tools/lib/apksigner.jar" "$RUNNER_TEMP/offline/apksigner.jar"
+            (cd "$RUNNER_TEMP/offline" && sha256sum to-sign.apk apksigner.jar)
+            echo 'local=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.local == 'true'
+        with:
+          name: oled-local-signing
+          path: ${{ runner.temp }}/offline/
+          retention-days: 7
+      - name: Open a draft for the locally signed APK
+        if: steps.build.outputs.local == 'true'
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Readrops OLED $VERSION" \
+            --notes-file "fastlane/metadata/android/en-US/changelogs/$CODE.txt"
+          echo "Attach the locally signed $APK to the draft and run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+      - name: Fetch the signed draft asset
+        if: steps.state.outputs.stage == 'draft'
+        run: gh release download "$TAG" --pattern "$APK" --dir "$RUNNER_TEMP"
+      - name: Verify the Android label, package, version, and certificate
+        if: steps.state.outputs.stage == 'draft' || steps.build.outputs.local == 'false'
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/35.0.1"
+          file="$RUNNER_TEMP/$APK"
+          "$tools/apksigner" verify --print-certs "$file" > "$RUNNER_TEMP/certs"
+          actual=$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: ([[:xdigit:]]{64})$/\1/p' "$RUNNER_TEMP/certs")
+          [[ "$actual" == "$SIGNER" ]]
+          "$tools/aapt" dump badging "$file" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.readrops.app.debug' versionCode='$CODE' versionName='$VERSION'" "$RUNNER_TEMP/badging"
+          grep -Fx "application-label:'Readrops OLED'" "$RUNNER_TEMP/badging"
+          sha256sum "$file"
+          mkdir -p "$RUNNER_TEMP/previous"
+          gh release download --pattern '*.apk' --dir "$RUNNER_TEMP/previous"
+          sudo chmod 666 /dev/kvm
+      - name: Install over the previous stable release on Android 14
+        if: steps.state.outputs.stage == 'draft' || steps.build.outputs.local == 'false'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: bash .github/scripts/test-oled-upgrade.sh
+      - name: Publish the verified APK
+        if: steps.state.outputs.stage == 'draft' || steps.build.outputs.local == 'false'
+        env:
+          STAGE: ${{ steps.state.outputs.stage }}
+        run: |
+          set -euo pipefail
+          if [[ "$STAGE" == draft ]]; then
+            gh release edit "$TAG" --draft=false --latest
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/$APK" --target "$GITHUB_SHA" --latest \
+              --title "Readrops OLED $VERSION" --notes-file "fastlane/metadata/android/en-US/changelogs/$CODE.txt"
+          fi

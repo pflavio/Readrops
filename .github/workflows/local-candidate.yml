@@ -1,0 +1,48 @@
+name: Prepare the OLED candidate for local signing
+on:
+  push:
+    branches: [codex/oled-visual-check]
+    paths: ['.github/workflows/local-candidate.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Wait for the release candidate
+        run: gh run watch 46128011885 --repo "$GITHUB_REPOSITORY" --exit-status --compact --interval 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: oled-local-signing
+          run-id: 46128011885
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/new
+      - uses: actions/download-artifact@v4
+        with:
+          name: oled-local-signing
+          run-id: 46126187059
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/old
+      - name: Transfer differences from the previously checked build
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          sha256sum new/to-sign.apk new/apksigner.jar
+          cmp old/apksigner.jar new/apksigner.jar
+          mkdir data
+          cd data
+          git init -q
+          cp ../old/to-sign.apk candidate.apk
+          git add candidate.apk
+          cp ../new/to-sign.apk candidate.apk
+          git diff --binary -- candidate.apk > ../candidate.patch
+          cd ..
+          split -b 24576 -d -a 4 candidate.patch candidate-part-
+          for chunk in candidate-part-*; do
+            sha=$(jq -Rs '{content: .,encoding: "utf-8"}' "$chunk" | gh api --method POST "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            echo "CANDIDATE_PART $chunk $sha"
+          done
+          sha256sum candidate.patch

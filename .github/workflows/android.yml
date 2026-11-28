@@ -2,7 +2,7 @@ name: OLED visual check
 on:
   push:
     branches: [codex/oled-visual-check]
-    paths-ignore: ['screenshots/**']
+    paths: ['.github/qa/preview.sh', '.github/workflows/android.yml', 'app/src/**']
 jobs:
   screenshots:
     runs-on: ubuntu-latest

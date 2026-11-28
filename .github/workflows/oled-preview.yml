@@ -1,0 +1,72 @@
+name: OLED preview
+
+on:
+  push:
+    branches: [codex/oled-dark-mode]
+    paths:
+      - app/build.gradle.kts
+      - .github/workflows/oled-preview.yml
+  workflow_dispatch:
+
+concurrency:
+  group: oled-preview-release
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.repository == 'pflavio/Readrops' && github.ref == 'refs/heads/codex/oled-dark-mode'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.1'
+      - name: Restore the OLED preview signer when available
+        env:
+          KEYSTORE: ${{ secrets.READROPS_OLED_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "$KEYSTORE" ]]; then
+            umask 077
+            mkdir -p "$HOME/.android"
+            printf '%s' "$KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+          fi
+      - name: Test and build the debug APK
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify upgrade compatibility and publish to Obtainium
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          last_tag=v2.1.1-oled.1
+          name=Readrops-OLED-debug.apk
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          tools="$ANDROID_HOME/build-tools/35.0.1"
+          previous="$RUNNER_TEMP/previous-oled"
+          mkdir -p "$previous"
+          gh release download "$last_tag" --pattern "$name" --dir "$previous"
+          fingerprint() {
+            "$tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+          }
+          old_signer=$(fingerprint "$previous/$name")
+          new_signer=$(fingerprint "$apk")
+          if [[ -z "$old_signer" || "$new_signer" != "$old_signer" ]]; then
+            echo "::error::The APK cannot update the installed OLED preview. Set READROPS_OLED_DEBUG_KEYSTORE_BASE64 to the original debug keystore and rerun this job."
+            exit 1
+          fi
+          package_info=$("$tools/aapt" dump badging "$apk" | sed -n '/^package: /p')
+          if [[ "$package_info" != *"name='com.readrops.app.debug' versionCode='23' versionName='2.1.1-oled.2'"* ]]; then
+            echo "::error::Unexpected OLED preview package or version."
+            exit 1
+          fi
+          cp "$apk" "$RUNNER_TEMP/$name"
+          gh release create v2.1.1-oled.2 "$RUNNER_TEMP/$name" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title 'Readrops 2.1.1 · OLED grayscale preview 2' \
+            --notes 'Pure-black reading and timeline backgrounds, charcoal cards and toolbars, and grayscale article details and controls. Updates the first OLED preview in place. In Obtainium, keep Include prereleases enabled.'

@@ -17,6 +17,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import com.readrops.app.item.components.TagSurface
 import com.readrops.app.util.components.FeedIcon
 import com.readrops.app.util.extensions.canDisplayOnBackground
 import com.readrops.app.util.extensions.displayColor
+import com.readrops.app.util.theme.LocalOledTheme
 import com.readrops.app.util.theme.ShortSpacer
 import com.readrops.app.util.theme.spacing
 import com.readrops.db.pojo.ItemWithFeed
@@ -116,7 +118,7 @@ fun CompactTimelineItem(
                 // so we draw a rect with the current screen background color behind the card but in front of the dismiss background
                 drawRect(containerColor)
             }
-            .alpha(if (itemWithFeed.isRead) readAlpha else 1f)
+            .alpha(timelineItemAlpha(itemWithFeed.isRead))
     ) {
         Column(
             modifier = Modifier.padding(
@@ -280,7 +282,7 @@ fun TimelineItemContainer(
                     cornerRadius = CornerRadius(12.dp.toPx())
                 )
             }
-            .alpha(if (isRead) readAlpha else 1f)
+            .alpha(timelineItemAlpha(isRead))
     ) {
         content()
     }
@@ -384,11 +386,19 @@ fun TimelineItemHeader(
 
 
 @Composable
+private fun timelineItemAlpha(isRead: Boolean): Float = when {
+    !isRead -> 1f
+    LocalOledTheme.current -> 0.78f
+    else -> readAlpha
+}
+
+@Composable
 fun TimelineItemTitle(
     title: String
 ) {
     Text(
         text = title,
+        color = if (LocalOledTheme.current) MaterialTheme.colorScheme.onSurface else LocalContentColor.current,
         style = MaterialTheme.typography.titleMedium,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,

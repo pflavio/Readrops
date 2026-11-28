@@ -12,22 +12,36 @@ import org.junit.Test
 class ThemeTest {
 
     @Test
-    fun oledReadingAndNavigationSurfacesStayBlackAtElevation() {
+    fun oledCanvasStaysBlackAndContainersIncreaseInBrightness() {
         val scheme = readropsColorScheme(useDarkTheme = true, useOledTheme = true)
         listOf(
             scheme.background,
             scheme.surface,
-            scheme.surfaceVariant,
-            scheme.surfaceContainerLowest,
-            scheme.surfaceContainerLow,
-            scheme.surfaceContainer,
-            scheme.surfaceContainerHighest
+            scheme.surfaceDim,
+            scheme.surfaceContainerLowest
         ).forEach { assertEquals(Color.Black, it) }
 
         listOf(0, 1, 3, 6, 12).forEach { elevation ->
             assertEquals(Color.Black, scheme.surfaceColorAtElevation(elevation.dp))
         }
-        assertNotEquals(scheme.background, scheme.surfaceContainerHigh)
+        val layers = listOf(
+            scheme.background,
+            scheme.surfaceContainerLow,
+            scheme.surfaceContainer,
+            scheme.surfaceContainerHigh,
+            scheme.surfaceContainerHighest,
+            scheme.primaryContainer,
+        )
+        layers.zipWithNext().forEach { (lower, higher) ->
+            assertTrue(higher.luminance() > lower.luminance())
+        }
+        val accentsAndText = listOf(
+            scheme.primary, scheme.secondaryContainer, scheme.tertiary,
+            scheme.surfaceVariant, scheme.onBackground, scheme.onSurfaceVariant,
+        )
+        (layers + accentsAndText).forEach { tone ->
+            assertTrue(tone.red == tone.green && tone.green == tone.blue)
+        }
     }
 
     @Test
@@ -40,6 +54,10 @@ class ThemeTest {
             scheme.onSurfaceVariant to scheme.surfaceVariant,
             scheme.primary to scheme.background,
             scheme.onPrimary to scheme.primary,
+            scheme.onSurface to scheme.surfaceContainerHighest,
+            scheme.onSurfaceVariant to scheme.surfaceContainerHighest,
+            scheme.onPrimaryContainer to scheme.primaryContainer,
+            scheme.onSecondaryContainer to scheme.secondaryContainer,
             scheme.inverseOnSurface to scheme.inverseSurface
         ).forEach { (foreground, background) ->
             val lighter = maxOf(foreground.luminance(), background.luminance())
@@ -59,7 +77,7 @@ class ThemeTest {
         assertEquals(surfaceLight, light.surface)
         assertEquals(backgroundDark, dark.background)
         assertEquals(surfaceDark, dark.surface)
-        assertEquals(dark.primary, oled.primary)
+        assertNotEquals(dark.primary, oled.primary)
         assertEquals(dark.error, oled.error)
     }
 }

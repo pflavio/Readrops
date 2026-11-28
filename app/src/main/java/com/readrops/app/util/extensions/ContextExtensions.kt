@@ -16,23 +16,30 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.getSystemService
 import androidx.core.net.toUri
+import com.readrops.app.util.theme.AppTheme
+import com.readrops.app.util.theme.readropsColorScheme
 
 fun Context.openUrl(url: String) = startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
 fun Context.openInCustomTab(url: String, theme: String?, color: Color) {
-    val colorScheme = when (theme) {
-        "light" -> CustomTabsIntent.COLOR_SCHEME_LIGHT
-        "dark" -> CustomTabsIntent.COLOR_SCHEME_DARK
-        else -> CustomTabsIntent.COLOR_SCHEME_SYSTEM
+    val selectedTheme = AppTheme.fromPreference(theme.orEmpty())
+    val colorScheme = when (selectedTheme) {
+        AppTheme.LIGHT -> CustomTabsIntent.COLOR_SCHEME_LIGHT
+        AppTheme.DARK, AppTheme.OLED -> CustomTabsIntent.COLOR_SCHEME_DARK
+        AppTheme.SYSTEM -> CustomTabsIntent.COLOR_SCHEME_SYSTEM
     }
+    val colors = CustomTabColorSchemeParams.Builder().apply {
+        if (selectedTheme == AppTheme.OLED) {
+            val oled = readropsColorScheme(useDarkTheme = true, useOledTheme = true)
+            setToolbarColor(oled.surfaceContainer.toArgb())
+            setNavigationBarColor(oled.background.toArgb())
+        } else {
+            setToolbarColor(color.toArgb())
+        }
+    }.build()
 
     CustomTabsIntent.Builder()
-        .setDefaultColorSchemeParams(
-            CustomTabColorSchemeParams
-                .Builder()
-                .setToolbarColor(color.toArgb())
-                .build()
-        )
+        .setDefaultColorSchemeParams(colors)
         .setShareState(CustomTabsIntent.SHARE_STATE_ON)
         .setUrlBarHidingEnabled(true)
         .setColorScheme(colorScheme)

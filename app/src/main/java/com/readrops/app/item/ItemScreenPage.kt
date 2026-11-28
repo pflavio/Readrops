@@ -35,6 +35,7 @@ import com.readrops.app.item.components.rememberBottomBarNestedScrollConnection
 import com.readrops.app.item.view.ItemNestedScrollView
 import com.readrops.app.item.view.ItemWebView
 import com.readrops.app.util.extensions.displayColor
+import com.readrops.app.util.theme.LocalOledTheme
 import com.readrops.db.pojo.ItemWithFeed
 
 @Composable
@@ -54,7 +55,12 @@ fun ItemScreenPage(
     val backgroundColor = MaterialTheme.colorScheme.background
     val onBackgroundColor = MaterialTheme.colorScheme.onBackground
 
+    val isOled = LocalOledTheme.current
     val accentColor = itemWithFeed.displayColor(MaterialTheme.colorScheme.background.toArgb())
+
+    val titleColor = if (isOled) MaterialTheme.colorScheme.onSurface else accentColor
+    val metadataColor = if (isOled) MaterialTheme.colorScheme.onSurfaceVariant else onBackgroundColor
+    val toolbarColor = if (isOled) MaterialTheme.colorScheme.surfaceContainer else accentColor
 
     val nestedScrollConnection = rememberBottomBarNestedScrollConnection()
     var refreshAndroidView by remember(accentColor, backgroundColor, onBackgroundColor) {
@@ -73,7 +79,7 @@ fun ItemScreenPage(
                     isStarred = itemWithFeed.isStarred,
                     isOpenUrlVisible = !item.link.isNullOrEmpty()
                 ),
-                accentColor = accentColor,
+                accentColor = toolbarColor,
                 modifier = Modifier
                     .navigationBarsPadding()
                     .height(nestedScrollConnection.bottomBarHeight)
@@ -129,8 +135,8 @@ fun ItemScreenPage(
 
                                 SimpleTitle(
                                     itemWithFeed = itemWithFeed,
-                                    titleColor = accentColor,
-                                    onBackgroundColor = MaterialTheme.colorScheme.onBackground,
+                                    titleColor = titleColor,
+                                    onBackgroundColor = metadataColor,
                                     bottomPadding = true
                                 )
                             }

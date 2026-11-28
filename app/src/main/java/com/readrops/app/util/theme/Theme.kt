@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 
@@ -85,28 +87,42 @@ private val darkScheme = darkColorScheme(
     surfaceContainerHighest = surfaceContainerHighestDark,
 )
 
-// Keep the large reading and navigation surfaces truly black, including elevated
-// surfaces. Raised dialogs retain a little contrast against the page behind them.
+// Keep the canvas black even under tonal elevation. Containers provide the visible layers.
 private val oledScheme = darkScheme.copy(
+    primary = Color(0xFFCCCCCC),
+    onPrimary = Color(0xFF141414),
+    primaryContainer = Color(0xFF474747),
+    onPrimaryContainer = Color(0xFFF3F3F3),
+    secondary = Color(0xFFB9B9B9),
+    onSecondary = Color(0xFF1D1D1D),
+    secondaryContainer = Color(0xFF555555),
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiary = Color(0xFFDCDCDC),
+    onTertiary = Color(0xFF242424),
+    tertiaryContainer = Color(0xFF3B3B3B),
+    onTertiaryContainer = Color(0xFFEBEBEB),
     background = Color.Black,
-    onBackground = Color(0xFFE6E6E6),
+    onBackground = Color(0xFFDFDFDF),
     surface = Color.Black,
-    onSurface = Color(0xFFE6E6E6),
-    surfaceVariant = Color.Black,
-    onSurfaceVariant = Color(0xFFC6C6C6),
+    onSurface = Color(0xFFF3F3F3),
+    surfaceVariant = Color(0xFF242424),
+    onSurfaceVariant = Color(0xFFB7B7B7),
     surfaceTint = Color.Black,
     surfaceDim = Color.Black,
-    surfaceBright = Color(0xFF242424),
+    surfaceBright = Color(0xFF383838),
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color.Black,
-    surfaceContainer = Color.Black,
-    surfaceContainerHigh = Color(0xFF141414),
-    surfaceContainerHighest = Color.Black,
-    outline = Color(0xFF909090),
-    outlineVariant = Color(0xFF404040),
-    inverseSurface = Color(0xFFE6E6E6),
-    inverseOnSurface = Color(0xFF1A1A1A),
+    surfaceContainerLow = Color(0xFF101010),
+    surfaceContainer = Color(0xFF181818),
+    surfaceContainerHigh = Color(0xFF222222),
+    surfaceContainerHighest = Color(0xFF2D2D2D),
+    outline = Color(0xFF8A8A8A),
+    outlineVariant = Color(0xFF505050),
+    inverseSurface = Color(0xFFE5E5E5),
+    inverseOnSurface = Color(0xFF191919),
+    inversePrimary = Color(0xFF484848),
 )
+
+internal val LocalOledTheme = staticCompositionLocalOf { false }
 
 internal fun readropsColorScheme(useDarkTheme: Boolean, useOledTheme: Boolean): ColorScheme =
     when {
@@ -121,8 +137,10 @@ fun ReadropsTheme(
     useOledTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = readropsColorScheme(useDarkTheme, useOledTheme),
-        content = content
-    )
+    CompositionLocalProvider(LocalOledTheme provides useOledTheme) {
+        MaterialTheme(
+            colorScheme = readropsColorScheme(useDarkTheme, useOledTheme),
+            content = content
+        )
+    }
 }

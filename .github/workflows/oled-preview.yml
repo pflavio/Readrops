@@ -82,15 +82,17 @@ jobs:
           set -euo pipefail
           apk=app/build/outputs/apk/debug/app-debug.apk
           tools="$ANDROID_HOME/build-tools/35.0.1"
-          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/signers"
-          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signers")
+          signed="$RUNNER_TEMP/Readrops-OLED-debug.apk"
+          "$tools/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android --out "$signed" "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$signed" | tee "$RUNNER_TEMP/signers"
+          actual=$(sed -nE 's/^Signer .*certificate SHA-256 digest: ([[:xdigit:]]{64}).*$/\1/p' "$RUNNER_TEMP/signers" | sort -u)
           expected=$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d' ' -f1)
+          echo "Expected signing certificate SHA-256: $expected"
+          info=$("$tools/aapt" dump badging "$signed" | sed -n '/^package: /p')
+          echo "APK manifest: $info"
           [[ "$actual" == "$expected" ]]
-          info=$("$tools/aapt" dump badging "$apk" | sed -n '/^package: /p')
-          [[ "$info" == *"name='com.readrops.app.debug' versionCode='23' versionName='2.1.1-oled.2'"* ]]
-          echo "Verified $info"
-          echo "Signing certificate SHA-256: $actual"
-          cp "$apk" "$RUNNER_TEMP/Readrops-OLED-debug.apk"
+          [[ "$info" == *"name='com.readrops.app.debug'"* && "$info" == *"versionCode='23'"* && "$info" == *"versionName='2.1.1-oled.2'"* ]]
           {
             echo "Encrypted one-time handoff for the release owner. Replace these draft notes before publication."
             echo "Signer: $actual"

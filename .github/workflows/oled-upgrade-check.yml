@@ -1,0 +1,62 @@
+name: Verify the OLED update on Android 14
+on:
+  push:
+    branches: [codex/oled-visual-check]
+    paths: ['.github/workflows/oled-upgrade-check.yml', '.github/qa/upgrade.sh']
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNER: 5f8daa77a8edb8ef6a822114c577a4d185f3aa99d8c5bbf3329a1209ad9f61be
+      APK: Readrops-OLED-debug.apk
+      RELEASE_COMMIT: 61a29580d6b55d8e501ecbed709bfc7f43e1a380
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: oled-local-signing
+          github-token: ${{ github.token }}
+          run-id: 46126187059
+          path: ${{ runner.temp }}/tested
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;35.0.1'
+      - name: Verify the locally signed APK and the previous public release
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/candidate" "$RUNNER_TEMP/previous"
+          cd "$RUNNER_TEMP/candidate"
+          cp "$RUNNER_TEMP/tested/to-sign.apk" "$APK"
+          echo "ddf8a947f874dbbfb617d57f9c3c74dbd725d1f3c20e3a2c6523ba921a54f606  $APK" | sha256sum -c
+          git init -q
+          git add "$APK"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/2c0163fd6a0c847ad358d4f58021ba889247d174" --jq .content | base64 -d > "$RUNNER_TEMP/signature.patch"
+          git apply --binary "$RUNNER_TEMP/signature.patch"
+          echo "342987b01b9e11903286913ac7205ebf88e7c825e93d30bcbe0965479bbeee9d  $APK" | sha256sum -c
+          gh release download v2.1.1-oled.2 --repo "$GITHUB_REPOSITORY" --pattern "$APK" --dir "$RUNNER_TEMP/previous"
+          echo "72562729e8fb552aa2973db751befec9c23415de1e4bf6f10f5625283fe3f6a9  $RUNNER_TEMP/previous/$APK" | sha256sum -c
+          tools="$ANDROID_HOME/build-tools/35.0.1"
+          for file in "$APK" "$RUNNER_TEMP/previous/$APK"; do
+            "$tools/apksigner" verify --print-certs "$file" > "$RUNNER_TEMP/certs.txt"
+            actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt")
+            [[ "$actual" == "$SIGNER" ]]
+          done
+          "$tools/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='com.readrops.app.debug' versionCode='24' versionName='2.1.1-oled.3'" "$RUNNER_TEMP/badging"
+      - run: sudo chmod 666 /dev/kvm
+      - name: Install the public OLED release and upgrade it in place
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: bash .github/qa/upgrade.sh
+      - name: Publish the verified update for Obtainium
+        run: |
+          set -euo pipefail
+          gh release create v2.1.1-oled.3 "$RUNNER_TEMP/candidate/$APK" --target "$RELEASE_COMMIT" --latest \
+            --title 'Readrops OLED 2.1.1-oled.3' --notes-file fastlane/metadata/android/en-US/changelogs/24.txt

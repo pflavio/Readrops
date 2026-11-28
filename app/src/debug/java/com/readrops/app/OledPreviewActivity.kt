@@ -20,6 +20,7 @@ import java.time.LocalDateTime
 class OledPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.BLACK
         val story = itemWithFeed.copy(
             feedName = "Field Notes",
             feedIconUrl = null,

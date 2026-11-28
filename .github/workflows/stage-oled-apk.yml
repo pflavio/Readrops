@@ -1,0 +1,52 @@
+name: Stage the locally signed public release
+on:
+  push:
+    branches: [codex/oled-visual-check]
+    paths: ['.github/workflows/stage-oled-apk.yml']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v2.1.1-oled.4
+      APK: Readrops-OLED.apk
+      RELEASE_COMMIT: 57ac395de63350d27f32045a9f00a69a8c3551d6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: oled-local-signing
+          run-id: 46128011885
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Attach the locally signed APK to the draft
+        run: |
+          set -euo pipefail
+          [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]
+          cd "$RUNNER_TEMP/candidate"
+          cp to-sign.apk "$APK"
+          echo '49d293c41dfc98e58ba50c215ec8c8ded57a085a35d6d2108e70f4c8b976be04  Readrops-OLED.apk' | sha256sum -c
+          git init -q
+          git add "$APK"
+          gh api "repos/$GITHUB_REPOSITORY/git/blobs/493b382dfc5acafc3351c51f31ced6917d5dcdf6" --jq .content | base64 -d > "$RUNNER_TEMP/signature.patch"
+          git apply --binary "$RUNNER_TEMP/signature.patch"
+          echo 'a4be00f7d4b7c5ef1c098626e1331f7486c19507e5457d5d34fc0f37fbff47ba  Readrops-OLED.apk' | sha256sum -c
+          java -jar apksigner.jar verify --print-certs "$APK" > "$RUNNER_TEMP/certificate"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 5f8daa77a8edb8ef6a822114c577a4d185f3aa99d8c5bbf3329a1209ad9f61be' "$RUNNER_TEMP/certificate"
+          gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY"
+      - name: Run the release and Android upgrade checks
+        run: |
+          set -euo pipefail
+          gh workflow run oled-release.yml --ref develop
+          for i in {1..24}; do
+            run=$(gh run list --workflow oled-release.yml --branch develop --event workflow_dispatch --json headSha,databaseId --jq ".[] | select(.headSha == \"$RELEASE_COMMIT\") | .databaseId" | head -n 1)
+            [[ -n "$run" ]] && break
+            sleep 5
+          done
+          [[ "$run" =~ ^[0-9]+$ ]]
+          gh run watch "$run" --exit-status --compact --interval 15

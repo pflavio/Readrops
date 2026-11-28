@@ -21,8 +21,8 @@ android {
     defaultConfig {
         applicationId = "com.readrops.app"
 
-        versionCode = 23
-        versionName = "2.1.1-oled.2"
+        versionCode = 24
+        versionName = "2.1.1-oled.3"
 
         testInstrumentationRunner = "com.readrops.app.ReadropsTestRunner"
     }

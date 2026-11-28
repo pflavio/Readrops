@@ -6,6 +6,7 @@
         %3$s: background color
         %4$s: text direction (ltr or rtl)
         %5$s: content
+        %6$s: reader theme class
     -->
     <string name="webview_html_template" translatable="false"><![CDATA[
 <!DOCTYPE html>
@@ -112,10 +113,46 @@
         blockquote::after{
             content: \'\';
         }
+        body.oled {
+            box-sizing: border-box;
+            max-width: 70ch !important;
+            margin-inline: auto;
+            padding-inline: clamp(14px, 4vw, 28px);
+        }
+
+        body.oled, .oled :is(p, li, div, span, em, strong, b, a) {
+            line-height: 1.6;
+        }
+
+        .oled a:any-link {
+            color: %1$s;
+            text-decoration: underline;
+            text-underline-offset: 0.15em;
+        }
+
+        .oled :is(pre, code) {
+            color: #dfdfdf;
+            background-color: #202020;
+        }
+
+        .oled blockquote {
+            box-sizing: border-box;
+            width: auto;
+            margin: 1em 0;
+            padding: 0.3em 1em;
+            border: 0;
+            border-inline-start: 2px solid #666;
+            color: #ccc;
+        }
+
+        .oled blockquote::before { content: none; }
+        .oled blockquote > :last-child { margin-bottom: 0; }
+        .oled figcaption { color: #b7b7b7; }
+
         </style>
     </head>
 
-    <body dir=\"%4$s\">
+    <body dir=\"%4$s\" class=\"%6$s\">
       %5$s
     </body>
 </html>]]></string>

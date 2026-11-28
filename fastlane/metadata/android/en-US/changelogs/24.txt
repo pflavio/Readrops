@@ -1,0 +1,3 @@
+Unread headlines are bold, read stories sit on darker cards, and date badges take a back seat to the headline. Photos keep their contrast after reading. Saved stories have a brighter star.
+
+The OLED reader keeps its black background, with roomier paragraphs, quieter code blocks, and a slimmer quote rule. Updates the grayscale release in place.

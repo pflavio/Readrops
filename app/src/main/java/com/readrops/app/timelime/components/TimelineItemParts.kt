@@ -84,7 +84,7 @@ fun RegularTimelineItem(
 
             ShortSpacer()
 
-            TimelineItemTitle(title = itemWithFeed.item.title!!)
+            TimelineItemTitle(title = itemWithFeed.item.title!!, isRead = itemWithFeed.isRead)
 
             ShortSpacer()
 
@@ -109,7 +109,9 @@ fun CompactTimelineItem(
     val displayColor = itemWithFeed.displayColor(CardDefaults.cardColors().containerColor.toArgb())
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = if (LocalOledTheme.current && itemWithFeed.isRead) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else MaterialTheme.colorScheme.surfaceVariant,
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
@@ -142,7 +144,7 @@ fun CompactTimelineItem(
 
             ShortSpacer()
 
-            TimelineItemTitle(title = itemWithFeed.item.title!!)
+            TimelineItemTitle(title = itemWithFeed.item.title!!, isRead = itemWithFeed.isRead)
 
             ShortSpacer()
 
@@ -203,13 +205,14 @@ fun LargeTimelineItem(
 
                     ShortSpacer()
 
-                    TimelineItemTitle(title = itemWithFeed.item.title!!)
+                    TimelineItemTitle(title = itemWithFeed.item.title!!, isRead = itemWithFeed.isRead)
 
                     if (itemWithFeed.item.cleanDescription != null) {
                         ShortSpacer()
 
                         Text(
                             text = itemWithFeed.item.cleanDescription!!,
+                            color = if (LocalOledTheme.current) MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
@@ -269,8 +272,13 @@ fun TimelineItemContainer(
 ) {
     val containerColor = MaterialTheme.colorScheme.background
 
+    val colors = if (LocalOledTheme.current && isRead) {
+        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    } else CardDefaults.cardColors()
+
     Card(
         onClick = onClick,
+        colors = colors,
         modifier = modifier
             .padding(padding)
             .fillMaxWidth()
@@ -342,7 +350,8 @@ fun TimelineItemHeader(
             Row {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    color = if (LocalOledTheme.current && isStarred) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     IconButton(
                         onClick = onFavorite
@@ -388,21 +397,27 @@ fun TimelineItemHeader(
 @Composable
 private fun timelineItemAlpha(isRead: Boolean): Float = when {
     !isRead -> 1f
-    LocalOledTheme.current -> 0.78f
+    LocalOledTheme.current -> 1f
     else -> readAlpha
 }
 
 @Composable
 fun TimelineItemTitle(
-    title: String
+    title: String,
+    isRead: Boolean = false,
 ) {
+    val readInOled = LocalOledTheme.current && isRead
     Text(
         text = title,
-        color = if (LocalOledTheme.current) MaterialTheme.colorScheme.onSurface else LocalContentColor.current,
+        color = when {
+            readInOled -> MaterialTheme.colorScheme.primary
+            LocalOledTheme.current -> MaterialTheme.colorScheme.onSurface
+            else -> LocalContentColor.current
+        },
         style = MaterialTheme.typography.titleMedium,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        fontWeight = FontWeight.Bold,
+        fontWeight = if (readInOled) FontWeight.Normal else FontWeight.Bold,
     )
 }
 
@@ -412,12 +427,15 @@ fun TimelineItemBadge(
     duration: Double,
     color: Color,
 ) {
-    val onAccentColor =
-        if (Color.White.toArgb().canDisplayOnBackground(color.toArgb(), threshold = 2.5f))
-            Color.White else Color.Black
+    val isOled = LocalOledTheme.current
+    val onAccentColor = when {
+        isOled -> MaterialTheme.colorScheme.onSurfaceVariant
+        Color.White.toArgb().canDisplayOnBackground(color.toArgb(), threshold = 2.5f) -> Color.White
+        else -> Color.Black
+    }
 
     Surface(
-        color = color,
+        color = if (isOled) MaterialTheme.colorScheme.surfaceContainerLow else color,
         shape = RoundedCornerShape(48.dp)
     ) {
         Row(

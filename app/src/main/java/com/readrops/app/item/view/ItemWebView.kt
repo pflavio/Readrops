@@ -53,7 +53,8 @@ class ItemWebView(
         itemWithFeed: ItemWithFeed,
         accentColor: Color,
         backgroundColor: Color,
-        onBackgroundColor: Color
+        onBackgroundColor: Color,
+        isOled: Boolean,
     ) {
         // Match the page while HTML is loading instead of flashing WebView white.
         setBackgroundColor(backgroundColor.toArgb())
@@ -70,7 +71,8 @@ class ItemWebView(
             Utils.getCssColor(onBackgroundColor.toArgb()),
             Utils.getCssColor(backgroundColor.toArgb()),
             direction,
-            formatText(itemWithFeed)
+            formatText(itemWithFeed),
+            if (isOled) "oled" else ""
         )
 
         loadDataWithBaseURL(

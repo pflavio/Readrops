@@ -63,7 +63,7 @@ fun ItemScreenPage(
     val toolbarColor = if (isOled) MaterialTheme.colorScheme.surfaceContainer else accentColor
 
     val nestedScrollConnection = rememberBottomBarNestedScrollConnection()
-    var refreshAndroidView by remember(accentColor, backgroundColor, onBackgroundColor) {
+    var refreshAndroidView by remember(accentColor, backgroundColor, onBackgroundColor, isOled) {
         mutableStateOf(true)
     }
     var isScrollable by remember { mutableStateOf(true) }
@@ -153,7 +153,8 @@ fun ItemScreenPage(
                             itemWithFeed = itemWithFeed,
                             accentColor = accentColor,
                             backgroundColor = backgroundColor,
-                            onBackgroundColor = onBackgroundColor
+                            onBackgroundColor = onBackgroundColor,
+                            isOled = isOled,
                         )
 
                         refreshAndroidView = false

@@ -331,7 +331,7 @@ fun TimelineItemHeader(
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = feedColor,
+                    color = if (LocalOledTheme.current) MaterialTheme.colorScheme.secondary else feedColor,
                 )
 
                 if (!folderName.isNullOrEmpty()) {
@@ -410,8 +410,8 @@ fun TimelineItemTitle(
     Text(
         text = title,
         color = when {
-            readInOled -> MaterialTheme.colorScheme.primary
-            LocalOledTheme.current -> MaterialTheme.colorScheme.onSurface
+            readInOled -> MaterialTheme.colorScheme.onSurfaceVariant
+            LocalOledTheme.current -> MaterialTheme.colorScheme.primary
             else -> LocalContentColor.current
         },
         style = MaterialTheme.typography.titleMedium,
@@ -429,13 +429,13 @@ fun TimelineItemBadge(
 ) {
     val isOled = LocalOledTheme.current
     val onAccentColor = when {
-        isOled -> MaterialTheme.colorScheme.onSurfaceVariant
+        isOled -> MaterialTheme.colorScheme.onSecondaryContainer
         Color.White.toArgb().canDisplayOnBackground(color.toArgb(), threshold = 2.5f) -> Color.White
         else -> Color.Black
     }
 
     Surface(
-        color = if (isOled) MaterialTheme.colorScheme.surfaceContainerLow else color,
+        color = if (isOled) MaterialTheme.colorScheme.secondaryContainer else color,
         shape = RoundedCornerShape(48.dp)
     ) {
         Row(

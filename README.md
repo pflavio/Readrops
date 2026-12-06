@@ -1,6 +1,6 @@
 # Readrops OLED
 
-Readrops OLED is an Android RSS reader with a true-black theme. Unread headlines stand out on charcoal cards, read stories use a darker gray, and saved articles have a silver star. The built-in article reader uses the same black background.
+Readrops OLED is an Android RSS reader with a true-black theme. Sage-green headlines mark unread stories on charcoal cards. Read headlines become gray, and a filled sage star marks saved articles. Date badges, links, and the selected tab carry the same accent. The built-in article reader uses the same black background.
 
 ## Install or update
 
@@ -8,7 +8,7 @@ In [Obtainium](https://github.com/ImranR98/Obtainium), select **Add app** and pa
 
 To select the theme, open **More → Preferences → Theme → OLED black**.
 
-## Screenshots
+## Screenshots from the earlier grayscale OLED theme
 
 <img src="images/oled-timeline.png" alt="OLED timeline with unread, read and saved articles" width="265"> <img src="images/oled-reader.png" alt="Article on a black background with a block quote and code sample" width="265">
 

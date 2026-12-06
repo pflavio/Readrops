@@ -9,6 +9,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.readrops.app.R
 import com.readrops.app.timelime.TimelineState
 import com.readrops.app.util.extensions.isTabletUi
+import com.readrops.app.util.theme.LocalOledTheme
 import com.readrops.db.filters.MainFilter
 import com.readrops.db.filters.SubFilter
 
@@ -87,6 +89,12 @@ fun TimelineAppBar(
                 )
             }
         },
+        colors = if (LocalOledTheme.current) {
+            TopAppBarDefaults.topAppBarColors(
+                titleContentColor = MaterialTheme.colorScheme.primary,
+                navigationIconContentColor = MaterialTheme.colorScheme.primary,
+            )
+        } else TopAppBarDefaults.topAppBarColors(),
         scrollBehavior = topAppBarScrollBehavior
     )
 

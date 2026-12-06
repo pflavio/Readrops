@@ -1,0 +1,1 @@
+The OLED theme keeps its pure-black background and charcoal cards, with sage-green headlines, feed names, action buttons, date badges, and selected navigation. Read stories stay subdued, saved stars stand out, and article links pick up the new accent. The regular dark and light themes are unchanged.

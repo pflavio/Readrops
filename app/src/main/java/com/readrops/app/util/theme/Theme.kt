@@ -89,18 +89,18 @@ private val darkScheme = darkColorScheme(
 
 // Keep the canvas black even under tonal elevation. Containers provide the visible layers.
 private val oledScheme = darkScheme.copy(
-    primary = Color(0xFFCCCCCC),
-    onPrimary = Color(0xFF141414),
-    primaryContainer = Color(0xFF474747),
-    onPrimaryContainer = Color(0xFFF3F3F3),
-    secondary = Color(0xFFB9B9B9),
-    onSecondary = Color(0xFF1D1D1D),
-    secondaryContainer = Color(0xFF555555),
-    onSecondaryContainer = Color(0xFFFFFFFF),
-    tertiary = Color(0xFFDCDCDC),
-    onTertiary = Color(0xFF242424),
-    tertiaryContainer = Color(0xFF3B3B3B),
-    onTertiaryContainer = Color(0xFFEBEBEB),
+    primary = Color(0xFFB7D3AB),
+    onPrimary = Color(0xFF1A2C18),
+    primaryContainer = Color(0xFF354831),
+    onPrimaryContainer = Color(0xFFD7E9CF),
+    secondary = Color(0xFFA1B797),
+    onSecondary = Color(0xFF192517),
+    secondaryContainer = Color(0xFF293827),
+    onSecondaryContainer = Color(0xFFBED2B4),
+    tertiary = Color(0xFFC9CAA2),
+    onTertiary = Color(0xFF282A16),
+    tertiaryContainer = Color(0xFF3F412B),
+    onTertiaryContainer = Color(0xFFE4E6C5),
     background = Color.Black,
     onBackground = Color(0xFFDFDFDF),
     surface = Color.Black,
@@ -119,7 +119,7 @@ private val oledScheme = darkScheme.copy(
     outlineVariant = Color(0xFF505050),
     inverseSurface = Color(0xFFE5E5E5),
     inverseOnSurface = Color(0xFF191919),
-    inversePrimary = Color(0xFF484848),
+    inversePrimary = Color(0xFF435E3B),
 )
 
 internal val LocalOledTheme = staticCompositionLocalOf { false }

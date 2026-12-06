@@ -78,7 +78,7 @@ jobs:
         with:
           name: oled-local-signing
           path: ${{ runner.temp }}/offline/
-          retention-days: 7
+          retention-days: 90
       - name: Open a draft for the locally signed APK
         if: steps.build.outputs.local == 'true'
         run: |
